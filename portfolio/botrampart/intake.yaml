@@ -6,7 +6,9 @@
 # 18 Nov 2026 (relayed by VC Joe): bot detection, autopilot tiered challenges, custom policies
 # and the security-specialist agent are core, request economics is an add-on, and integration
 # runs in the customer's app or own infrastructure (decision 0007). Lines marked
-# "(owner direction, 2026-11-18)" come from that feedback.
+# "(owner direction, 2026-11-18)" come from that feedback. Updated again with the owner's approval
+# of the agent-first plan on 3 Dec 2026 (decision 0009): the agent is the front of the product and
+# runs a case-based loop; lines marked "(owner direction, 2026-12-03)" come from that plan.
 schema_version: 1
 slug: botrampart
 name: BotRampart
@@ -18,8 +20,14 @@ repo: johnmafly/botrampart-site
 deployment_url: https://botrampart.agenthatch.ai
 
 intent: >-
-  An open-source, self-hosted bot defense for teams worried about the growing threat of AI bots
-  and browser automation. Bot detection is a core feature: a browser SDK solves an invisible
+  An open-source, self-hosted bot defense run by an agent, for teams worried about the growing
+  threat of AI bots and browser automation and with no security team to tune a rules engine. The
+  agent (the Warden) works every attack as a case: it investigates from the customer's own decision
+  log, drafts the policy change, has it simulated on the last 24 hours, ships it when a person says
+  yes (or inside an envelope the customer wrote), checks that it worked and undoes it if real
+  people got caught. The model plans and deterministic code executes; every move has a receipt and
+  an undo. Detection, tiered challenges, budgets and the policy file are the floor it stands on and
+  defend the site with the agent switched off. Bot detection is a core feature: a browser SDK solves an invisible
   proof-of-work and collects risk signals from the browser and abnormal UI behaviour, and an
   autopilot escalates suspicious sessions through multi-tier challenges under the customer's
   custom policies. Integration happens in the customer's app or own infrastructure, with no
@@ -29,11 +37,11 @@ intent: >-
   economics (charging each request against the session's budget by path cost) is an add-on, not
   the core. Every 5 minutes Core turns the last window into a bucketed state, asks a decision
   model typed questions, caches the answer for up to an hour and exposes it as fields policy
-  rules can reference. Everything is written to the customer's own object storage, and a
-  security-specialist AI agent with read-only DuckDB access explains any decision in Slack,
-  email or the console and proposes policy changes a person approves, which other vendors do not
-  offer. Positioned on control, not on beating Cloudflare: runs in your infrastructure, your data
-  never leaves, open source, explains itself.
+  rules can reference. Everything is written to the customer's own object storage, and the agent
+  reads it with read-only DuckDB access to explain any decision in Slack, email or the console.
+  Positioned on an agent-run loop the customer can check and undo, not on "we have AI" and not on
+  beating Cloudflare: runs in your infrastructure, your data never leaves, open source, explains
+  itself, and a customer's own coding agent can drive it over MCP and the CLI.
 
 buyer: >-
   Revenue core: mid-market SaaS, e-commerce, marketplaces, travel and ticketing sites with 5M to
@@ -64,15 +72,18 @@ locked_assumptions:
   - IP is not the identity. Network level counts only through mint buckets (IP, /24 or /48, ASN, TLS fingerprint) compared with that network's own baseline; the response is a harder puzzle, not a block, and signed-in sessions are exempt.
   - Tiered challenges. Tier 0 provisional, tier 1 memory-hard adaptive proof-of-work, tier 2 human check, tier 3 a pluggable step-up with a non-visual alternative; the image CAPTCHA is one tier 3 option, not the fixed top tier.
   - 'Enforcement inside the customer''s own infrastructure, with no vendor proxy. The Node SDK in the app comes first; an nginx module, a Cloudflare Worker and CloudFront (Lambda@Edge) in the customer''s own account are further integration options. "No proxy", not "no middleware": tokens are verified offline, the fail mode is set per route, and the CDN or WAF keeps handling floods. (owner direction, 2026-11-18)'
-  - Detection and tiered challenges are the core; request economics is an add-on. Detection scores browser risk signals and abnormal UI behaviour; the add-on is a weighted token bucket per session by path cost, with a mint bucket and an account ceiling against minting more sessions. (owner direction, 2026-11-18)
+  - Detection and tiered challenges are the floor the agent stands on, and request economics is the dial the agent turns. Detection scores browser risk signals and abnormal UI behaviour; request economics is a weighted token bucket per session by path cost, with a mint bucket and an account ceiling against minting more sessions. It is not the headline and no longer optional, because prices and budgets are the only moves the agent may make unattended. (owner direction, 2026-12-03; replaces "request economics is an add-on" of 2026-11-18)
   - The decision model governs and is never inline. It works on a 5-minute bucketed state, receives only closed enums with numbers bucketed in code, answers typed questions, is cached on the state hash for up to an hour with tripwires forcing an early re-ask, and sits behind one provider interface (Gemini Decision 1 or a self-hosted model).
   - No warehouse and no ClickHouse. Metrics and the decision log go to S3-compatible object storage (R2, S3, MinIO) as Parquet, read with DuckDB; per-session counters come from the backend SDK.
   - The backend SDK stays lightweight and keeps no aggregated visitor metrics; Core aggregates. (owner direction, 2026-11-18)
   - 'Autopilot: challenges escalate automatically by tier. Policy is a file of custom rules with good defaults; the model''s answer is exposed as ai.* fields that rules reference; rules are simulated before publishing; the model stays in shadow mode and never acts live in the first build. (owner direction, 2026-11-18)'
-  - The agent explains every decision from the decision log by reference ID, uses named queries before free SQL, has read-only credentials, and a person approves every policy change.
+  - 'The agent is the front of the product and is named the Warden. It runs one loop: detect, investigate, draft, apply, verify, roll back. The unit of work is the case: one incident from first sign to close, with its findings, the drafted change, the simulation, the approver, the verdict and the reverting policy version, kept in the customer''s bucket. (owner direction, 2026-12-03)'
+  - 'The model plans, code executes, a person approves. The agent explains every decision from the decision log by reference ID, uses named queries before free SQL and holds read-only credentials. Publishing a policy is done by a workflow in Core with a separate credential, from a typed change that code compiled and simulated; no model output is executed as written. Every change states its success test and its harm test before it is applied, and code checks both afterwards and reverts on harm. (owner direction, 2026-12-03)'
+  - 'Autonomy is earned and bounded. Default: a named person approves every agent-drafted change (Slack first, then a pull request on the policy file or the console). Opt-in: changes inside an envelope the customer wrote in the policy file apply unattended; they are limited to raising a path cost, lowering a cohort budget, raising a tier to proof-of-work and adding a rule in log mode, are always temporary and self-reverting, and never cover login or checkout by default. The model never blocks or allows a client, and the agent can never edit its own envelope. Permanent unattended change is not offered. (owner direction, 2026-12-03; replaces "a person approves every policy change")'
+  - 'Positioning words: "bot defense run by an agent", never "agentic" (in this market the word means the agent traffic being managed). "AI agents" means traffic; the product''s agent is "the Warden". The site''s product-voice gate bans "propose" and "proposal", so the third stage reads "Draft" and the object is a "change". (owner direction, 2026-12-03)'
   - Hosting is Cloudflare first, portable to AWS or Azure through OpenOrange using only bindings it marks drop-in, behind a thin ports layer, with plain Node adapters as a second exit.
   - No Helm app. Ship containers plus SDKs with one generator (npx botrampart init) and observe mode first.
-  - Cloud billing is a fixed fee plus protected sessions (a session that passed tier 1, counted once a month); failed and blocked traffic is never billed; "bots mitigated" is shown as a value metric, not the unit.
+  - Cloud billing is a fixed fee plus protected sessions (a session that passed tier 1, counted once a month); failed and blocked traffic is never billed; "bots mitigated" is shown as a value metric, not the unit. Nothing is billed per case, per fix or per attack contained. The agent is in every edition, Community included, with every rung of the autonomy ladder; self-hosted it runs on the customer's model key or a local model. No agent price and no case allowance is set until tokens and dollars per case are measured. (owner direction, 2026-12-03)
   - Go to market through an open benchmark of bot defenses on BotRampart's own origins (open harness, vendor terms respected, right of reply, false-positive rate beside block rate), not through ads.
 
 # From the architecture plan's MVP cut (section 17): not in the first build, so the package
@@ -81,7 +92,7 @@ non_goals:
   - Vector log pack (SDK counters are enough to start).
   - Tier 3 step-up methods and third-party challenge widgets.
   - A console beyond a read-only view; policy lives in a file.
-  - Free-form SQL, policy proposals and email from the agent.
+  - 'Free-form SQL and email from the agent. Agent-drafted changes that write (the first build works every case and drafts changes in shadow only; approve, apply, verify, roll back and the envelope follow once the shadow record exists). (owner direction, 2026-12-03; "policy proposals from the agent" left this list as drafts)'
   - Python, Java and other SDKs (Node only).
   - Cloud billing, the white-label build and single sign-on.
   - Published bot-detection benchmark results (vendor x automation-tool grid; the site shows its design with no results).
